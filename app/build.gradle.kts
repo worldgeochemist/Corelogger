@@ -15,11 +15,21 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
+    // Own release key, supplied by the CI workflow (or your shell) through environment variables.
+    val ksPath = System.getenv("CM_KEYSTORE")
+    if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+        signingConfigs.create("release") {
+            storeFile = file(ksPath)
+            storePassword = System.getenv("CM_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("CM_KEY_ALIAS")
+            keyPassword = System.getenv("CM_KEY_PASSWORD")
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Signed with the debug key so the release APK installs directly; replace for Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            // Own key when provided, otherwise the debug key so the release APK still installs directly.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {
