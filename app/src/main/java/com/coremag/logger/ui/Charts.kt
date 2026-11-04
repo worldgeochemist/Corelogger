@@ -115,8 +115,8 @@ fun BubbleLevel(pitch: Float, roll: Float, modifier: Modifier = Modifier) {
         drawLine(ring.copy(alpha = 0.4f), Offset(c.x, c.y - r), Offset(c.x, c.y + r), 1f)
         val k = r / 25f
         val bx = (-roll).coerceIn(-25f, 25f) * k
-        val by = (pitch).coerceIn(-25f, 25f) * k
-        drawCircle(col.copy(alpha = 0.85f), r * 0.2f, Offset(c.x + bx, c.y - by))
+        val bubbleY = pitch.coerceIn(-25f, 25f) * k
+        drawCircle(col.copy(alpha = 0.85f), r * 0.2f, Offset(c.x + bx, c.y - bubbleY))
     }
 }
 

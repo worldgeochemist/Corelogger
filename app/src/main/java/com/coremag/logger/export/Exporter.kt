@@ -334,9 +334,9 @@ class Exporter(private val ctx: Context, private val repo: SessionRepository) {
             val cr = ctx.contentResolver
             files.forEach { f ->
                 val cv = ContentValues().apply {
-                    put(MediaStore.Downloads.DISPLAY_NAME, f.name)
-                    put(MediaStore.Downloads.MIME_TYPE, mimeOf(f))
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + sub)
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, f.name)
+                    put(MediaStore.MediaColumns.MIME_TYPE, mimeOf(f))
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + sub)
                 }
                 cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)?.let { uri ->
                     cr.openOutputStream(uri)?.use { o -> f.inputStream().use { it.copyTo(o) } }
