@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-/** Stores each logging session as sessions/<id>/session.json plus sessions/<id>/images/*.jpg */
+/** Stores each logging session as sessions/<id>/session.json plus JPEG photos in sessions/<id>/images/ */
 class SessionRepository(context: Context) {
     private val root = File(context.filesDir, "sessions").apply { mkdirs() }
 
