@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- core cylinder -->
+    <path android:fillColor="#FF5E6B70" android:pathData="M44,26h20v56h-20z" />
+    <path android:fillColor="#FF8A979C" android:pathData="M44,26h6v56h-6z" />
+    <!-- magnetic log curve -->
+    <path android:strokeColor="#FFFFB547" android:strokeWidth="3.5"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54,28 L58,36 L52,44 L66,52 L50,60 L57,68 L54,80" />
+    <!-- north arrow -->
+    <path android:fillColor="#FF4FD8C4" android:pathData="M76,30 L81,42 L76,39 L71,42 Z" />
+</vector>
