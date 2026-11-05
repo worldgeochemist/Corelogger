@@ -49,7 +49,7 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
     var standards by mutableStateOf(settings.standards); private set
     val calibration: Calibration? get() = Calibration.fit(standards)
 
-    fun setStandards(list: List<Standard>) { standards = list; settings.standards = list }
+    fun updateStandards(list: List<Standard>) { standards = list; settings.standards = list }
 
     private val samples = ArrayList<Sample>()
     private val snaps = Collections.synchronizedList(ArrayList<Snapshot>())

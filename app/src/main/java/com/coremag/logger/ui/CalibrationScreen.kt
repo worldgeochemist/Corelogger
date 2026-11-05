@@ -88,7 +88,7 @@ fun CalibrationScreen(vm: LoggerViewModel, onBack: () -> Unit) {
                             }
                             Button(
                                 onClick = {
-                                    vm.setStandards(vm.standards + Standard(name.trim().ifBlank { "STD" }, feoV!!, fV!!))
+                                    vm.updateStandards(vm.standards + Standard(name.trim().ifBlank { "STD" }, feoV!!, fV!!))
                                     name = "STD-${vm.standards.size + 1}"; feo = ""; f = ""
                                 },
                                 enabled = feoV != null && fV != null, modifier = Modifier.weight(1f)
@@ -117,7 +117,7 @@ fun CalibrationScreen(vm: LoggerViewModel, onBack: () -> Unit) {
                         Text(st.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
                         Text(String.format(Locale.US, "FeO %.2f%%   F %.2f µT", st.feo, st.f), fontFamily = Mono,
                             style = MaterialTheme.typography.bodySmall)
-                        IconButton(onClick = { vm.setStandards(vm.standards.filterIndexed { k, _ -> k != i }) }) {
+                        IconButton(onClick = { vm.updateStandards(vm.standards.filterIndexed { k, _ -> k != i }) }) {
                             Icon(Icons.Filled.DeleteOutline, tr("delete"))
                         }
                     }
