@@ -38,6 +38,16 @@ debug and release APKs on every push; download them from the run's **Artifacts**
 | 8 | Graph or digits on the image | *Core images* tab: each photo with the chosen channel's curve drawn over the exact stretch of core it shows, and/or a depth + F + XYZ label; also live on the camera view and in the PDF and strip exports |
 | 9 | Fit to start/end meterage | `model/Models.kt › DepthFit`: depth is linear in camera position (or in time), first sample = start depth, last sample = end depth. Re-fit any time from the ruler button |
 
+## New in 1.1
+
+- **Languages:** English, فارسی, Iranian Arabic, Kurdish, Balochi, Tati, Luri and Gilaki (globe button on the home screen). Untranslated technical terms in the local languages fall back to Persian.
+- **About page** with Instagram, LinkedIn and WhatsApp links.
+- **Macro focus by default**, tap-to-focus on the camera view and −/+ manual focus buttons.
+- **Core images** are shown rotated 90° clockwise with the log drawn over the interval.
+- **Strip-log exports (PDF, PNG, JPEG):** header (project, hole ID, operator, box, from–to) and columns for depth scale (1 m / 0.1 m), core photo, lithology notes, magnetic digits and the magnetic curve. The PDF continues on A4 pages and ends with the data table.
+- **Lithology tab** to enter rock descriptions per depth interval.
+- **FeO calibration** (flask button): measure standards of known FeO, the app fits FeO = a + b·F and adds FeO to the live view, logs and all exports.
+
 ## Orientation modes
 
 - **Gravity + magnetometer** – classic tilt-compensated compass. North comes from the same

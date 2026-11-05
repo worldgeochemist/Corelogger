@@ -35,7 +35,7 @@ class SessionRepository(context: Context) {
     companion object {
         fun toJson(s: Session): JSONObject = JSONObject().apply {
             put("format", "coremag-session-1")
-            put("id", s.id); put("holeId", s.holeId); put("boxId", s.boxId)
+            put("id", s.id); put("holeId", s.holeId); put("project", s.project); put("boxId", s.boxId)
             put("operator", s.operator); put("notes", s.notes)
             put("startDepth", s.startDepth); put("endDepth", s.endDepth)
             put("mode", s.mode.name); put("declination", s.declination)
@@ -56,6 +56,10 @@ class SessionRepository(context: Context) {
                     })
                 }
             })
+            put("lithology", JSONArray().apply {
+                s.lithology.forEach { l -> put(JSONObject().put("from", l.from).put("to", l.to).put("text", l.text)) }
+            })
+            s.calibration?.let { put("calibration", calToJson(it)) }
             put("snapshots", JSONArray().apply {
                 s.snapshots.forEach { p ->
                     put(JSONObject().apply {
@@ -84,8 +88,15 @@ class SessionRepository(context: Context) {
                 Snapshot(p.getString("file"), p.getDouble("t"), p.getDouble("pos"),
                     p.getDouble("f").toFloat(), p.optInt("w"), p.optInt("h"))
             }
+            val la = o.optJSONArray("lithology") ?: JSONArray()
+            val lith = (0 until la.length()).map { i ->
+                val l = la.getJSONObject(i)
+                LithInterval(l.getDouble("from"), l.getDouble("to"), l.optString("text"))
+            }
             return Session(
-                id = o.getString("id"), holeId = o.optString("holeId"), boxId = o.optString("boxId"),
+                id = o.getString("id"), holeId = o.optString("holeId"), project = o.optString("project"),
+                boxId = o.optString("boxId"),
+                lithology = lith, calibration = o.optJSONObject("calibration")?.let { calFromJson(it) },
                 operator = o.optString("operator"), notes = o.optString("notes"),
                 startDepth = o.getDouble("startDepth"), endDepth = o.getDouble("endDepth"),
                 mode = enumValueOrDefault(o.optString("mode"), OrientationMode.MAGNETIC),
@@ -97,6 +108,21 @@ class SessionRepository(context: Context) {
                 samples = samples, snapshots = snaps
             )
         }
+
+        fun calToJson(c: Calibration): JSONObject = JSONObject().apply {
+            put("a", c.a); put("b", c.b); put("r2", c.r2)
+            put("standards", JSONArray().apply {
+                c.standards.forEach { put(JSONObject().put("name", it.name).put("feo", it.feo).put("f", it.f)) }
+            })
+        }
+
+        fun calFromJson(o: JSONObject): Calibration? = runCatching {
+            val a = o.getJSONArray("standards")
+            val stds = (0 until a.length()).map { i ->
+                val j = a.getJSONObject(i); Standard(j.optString("name"), j.getDouble("feo"), j.getDouble("f"))
+            }
+            Calibration(stds, o.getDouble("a"), o.getDouble("b"), o.optDouble("r2", 0.0))
+        }.getOrNull()
 
         val SAMPLE_FIELDS = listOf(
             "t_s", "pos_frames", "Bx_dev_uT", "By_dev_uT", "Bz_dev_uT",

@@ -12,6 +12,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.coremag.logger.camera.MotionAnalyzer
 import com.coremag.logger.data.SessionRepository
+import com.coremag.logger.data.Settings
+import com.coremag.logger.ui.Lang
 import com.coremag.logger.model.*
 import com.coremag.logger.sensors.MagSensorEngine
 import kotlinx.coroutines.*
@@ -23,6 +25,7 @@ import java.util.UUID
 
 class LoggerViewModel(app: Application) : AndroidViewModel(app) {
     val repo = SessionRepository(app)
+    val settings = Settings(app)
     val engine = MagSensorEngine(app)
     val analyzer = MotionAnalyzer({ draft?.axis ?: CoreAxis.UP }, ::onSnapshot)
 
@@ -34,6 +37,19 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
     var sampleCount by mutableIntStateOf(0); private set
     var snapshotCount by mutableIntStateOf(0); private set
     var elapsed by mutableDoubleStateOf(0.0); private set
+
+    /** UI language; the first launch follows the phone (Persian phones → Persian). */
+    var lang by mutableStateOf(
+        Lang.of(settings.language)
+            ?: if (java.util.Locale.getDefault().language == "fa") Lang.FA else Lang.EN
+    ); private set
+
+    fun chooseLanguage(l: Lang) { lang = l; settings.language = l.code }
+
+    var standards by mutableStateOf(settings.standards); private set
+    val calibration: Calibration? get() = Calibration.fit(standards)
+
+    fun setStandards(list: List<Standard>) { standards = list; settings.standards = list }
 
     private val samples = ArrayList<Sample>()
     private val snaps = Collections.synchronizedList(ArrayList<Snapshot>())
@@ -58,7 +74,7 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
         return last?.let {
             val len = (it.endDepth - it.startDepth).takeIf { l -> l != 0.0 } ?: 1.0
             Session(
-                id = id, holeId = it.holeId, operator = it.operator,
+                id = id, holeId = it.holeId, project = it.project, operator = it.operator,
                 startDepth = it.endDepth, endDepth = it.endDepth + len,
                 mode = it.mode, declination = it.declination, depthSource = it.depthSource,
                 axis = it.axis, sampleHz = it.sampleHz, snapStep = it.snapStep
@@ -112,7 +128,8 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
             samples = ArrayList(samples),
             snapshots = synchronized(snaps) { ArrayList(snaps) },
             durationS = now(),
-            createdAt = System.currentTimeMillis()
+            createdAt = System.currentTimeMillis(),
+            calibration = calibration
         )
         sessions = listOf(s) + sessions.filter { it.id != s.id }
         draft = null
@@ -139,6 +156,18 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
     fun delete(id: String) {
         sessions = sessions.filter { it.id != id }
         viewModelScope.launch(Dispatchers.IO) { repo.delete(id) }
+    }
+
+    /** Mean total field over a short window, for reading a calibration standard. */
+    suspend fun readMeanF(ms: Long = 3000): Float {
+        engine.drain()
+        val vals = ArrayList<Float>()
+        val end = SystemClock.elapsedRealtime() + ms
+        while (SystemClock.elapsedRealtime() < end) {
+            delay(100)
+            engine.drain()?.let { vals += it.f }
+        }
+        return if (vals.isEmpty()) engine.reading.value.f else vals.average().toFloat()
     }
 
     fun imageFile(s: Session, snap: Snapshot): File = repo.image(s.id, snap.file)

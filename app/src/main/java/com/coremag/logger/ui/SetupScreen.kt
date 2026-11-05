@@ -23,6 +23,7 @@ import com.coremag.logger.model.*
 fun SetupScreen(vm: LoggerViewModel, onBack: () -> Unit, onStart: (Session) -> Unit) {
     val base = remember { vm.draft ?: vm.newDraft() }
     var hole by remember { mutableStateOf(base.holeId) }
+    var project by remember { mutableStateOf(base.project) }
     var box by remember { mutableStateOf(base.boxId) }
     var operator by remember { mutableStateOf(base.operator) }
     var notes by remember { mutableStateOf(base.notes) }
@@ -43,8 +44,8 @@ fun SetupScreen(vm: LoggerViewModel, onBack: () -> Unit, onStart: (Session) -> U
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("New core log") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } }
+                title = { Text(tr("setup_title")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) } }
             )
         },
         bottomBar = {
@@ -52,7 +53,7 @@ fun SetupScreen(vm: LoggerViewModel, onBack: () -> Unit, onStart: (Session) -> U
                 Button(
                     onClick = {
                         onStart(base.copy(
-                            holeId = hole.trim(), boxId = box.trim(), operator = operator.trim(), notes = notes.trim(),
+                            holeId = hole.trim(), project = project.trim(), boxId = box.trim(), operator = operator.trim(), notes = notes.trim(),
                             startDepth = s0!!, endDepth = s1!!, declination = dcl!!, mode = mode,
                             depthSource = source, axis = axis, sampleHz = hz, snapStep = snap
                         ))
@@ -61,7 +62,7 @@ fun SetupScreen(vm: LoggerViewModel, onBack: () -> Unit, onStart: (Session) -> U
                     modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(54.dp),
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Continue to logging")
+                    Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text(tr("continue_logging"))
                 }
             }
         }
@@ -70,20 +71,21 @@ fun SetupScreen(vm: LoggerViewModel, onBack: () -> Unit, onStart: (Session) -> U
             Modifier.padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            SectionTitle("Core run")
+            SectionTitle(tr("sec_run"))
+            OutlinedTextField(project, { project = it }, label = { Text(tr("project")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(hole, { hole = it }, label = { Text("Hole ID") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(box, { box = it }, label = { Text("Box / run") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(hole, { hole = it }, label = { Text(tr("hole_id")) }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(box, { box = it }, label = { Text(tr("box_run")) }, singleLine = true, modifier = Modifier.weight(1f))
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NumberField("Start depth (m)", start, { start = it }, s0 != null, Modifier.weight(1f))
-                NumberField("End depth (m)", end, { end = it }, s1 != null && s1 != s0, Modifier.weight(1f))
+                NumberField(tr("from_m"), start, { start = it }, s0 != null, Modifier.weight(1f))
+                NumberField(tr("to_m"), end, { end = it }, s1 != null && s1 != s0, Modifier.weight(1f))
             }
-            Text("All samples are fitted between these two meterages when you stop.",
+            Text(tr("fit_hint"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            OutlinedTextField(operator, { operator = it }, label = { Text("Operator") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(operator, { operator = it }, label = { Text(tr("operator")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
 
-            SectionTitle("Orientation correction")
+            SectionTitle(tr("sec_orientation"))
             OrientationMode.entries.forEach { m ->
                 val enabled = when (m) {
                     OrientationMode.GYRO_LOCKED -> vm.engine.hasGyroOrientation
@@ -102,28 +104,28 @@ fun SetupScreen(vm: LoggerViewModel, onBack: () -> Unit, onStart: (Session) -> U
                         RadioButton(selected = mode == m, onClick = null, enabled = enabled)
                         Spacer(Modifier.width(8.dp))
                         Column {
-                            Text(m.label + if (!enabled) " (not on this phone)" else "", style = MaterialTheme.typography.titleSmall)
-                            Text(m.description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr("mode_" + m.name) + if (!enabled) tr("not_on_phone") else "", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("mode_" + m.name + "_d"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
-            NumberField("Magnetic declination (°, east +)", decl, { decl = it }, dcl != null, Modifier.fillMaxWidth())
-            Text("0 keeps magnetic north. Enter the local declination to rotate X/Y and azimuth to true north.",
+            NumberField(tr("declination"), decl, { decl = it }, dcl != null, Modifier.fillMaxWidth())
+            Text(tr("decl_hint"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            SectionTitle("Movement & depth")
-            Label("Depth from")
-            Segmented(DepthSource.entries, source, { it.label }) { source = it }
-            Label("Depth increases toward the phone's…")
-            Segmented(CoreAxis.entries, axis, { it.label }) { axis = it }
-            Label("Sample rate")
+            SectionTitle(tr("sec_movement"))
+            Label(tr("depth_from"))
+            Segmented(DepthSource.entries, source, { tr("src_" + it.name) }) { source = it }
+            Label(tr("axis_label"))
+            Segmented(CoreAxis.entries, axis, { tr("axis_" + it.name) }) { axis = it }
+            Label(tr("sample_rate"))
             Segmented(listOf(5, 10, 20, 50), hz, { "$it Hz" }) { hz = it }
-            Label("Photo every")
-            Segmented(listOf(0.25, 0.5, 1.0), snap, { "${it} frame" }) { snap = it }
+            Label(tr("photo_every"))
+            Segmented(listOf(0.25, 0.5, 1.0), snap, { tr("frame_unit", it.toString()) }) { snap = it }
 
-            SectionTitle("Notes")
-            OutlinedTextField(notes, { notes = it }, label = { Text("Lithology, conditions…") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+            SectionTitle(tr("sec_notes"))
+            OutlinedTextField(notes, { notes = it }, label = { Text(tr("notes_hint")) }, minLines = 2, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -144,7 +146,7 @@ private fun NumberField(label: String, v: String, on: (String) -> Unit, ok: Bool
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+fun <T> Segmented(options: List<T>, selected: T, label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         options.forEachIndexed { i, o ->
             SegmentedButton(

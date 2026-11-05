@@ -18,21 +18,21 @@ import java.util.Date
 import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
 enum class ExportFormat(val suffix: String, val label: String, val mime: String, val group: String) {
-    CSV("data.csv", "CSV table", "text/csv", "Text & data"),
-    TXT("data.txt", "Tab-delimited text with header", "text/plain", "Text & data"),
-    JSON("data.json", "JSON (metadata + samples)", "application/json", "Text & data"),
-    LAS("log.las", "LAS 2.0 well-log", "text/plain", "Text & data"),
-    SVG("log.svg", "SVG log plot", "image/svg+xml", "Vector"),
-    PDF("report.pdf", "PDF report (log + photos + table)", "application/pdf", "Vector"),
-    DXF("log.dxf", "DXF for CAD (plot + real-unit curves)", "application/dxf", "Vector"),
-    PNG("log.png", "PNG log plot", "image/png", "Raster"),
-    JPG("log.jpg", "JPEG log plot", "image/jpeg", "Raster"),
-    STRIP("core_strip.jpg", "Core photo strip with F curve", "image/jpeg", "Raster"),
-    ZIP("bundle.zip", "ZIP bundle (all formats + original photos)", "application/zip", "Archive")
+    CSV("data.csv", "CSV table", "text/csv", "grp_text"),
+    TXT("data.txt", "Tab-delimited text with header", "text/plain", "grp_text"),
+    JSON("data.json", "JSON (metadata + samples)", "application/json", "grp_text"),
+    LAS("log.las", "LAS 2.0 well-log", "text/plain", "grp_text"),
+    PDF("striplog.pdf", "PDF strip log + data table", "application/pdf", "grp_vector"),
+    SVG("log.svg", "SVG log plot", "image/svg+xml", "grp_vector"),
+    DXF("log.dxf", "DXF for CAD (plot + real-unit curves)", "application/dxf", "grp_vector"),
+    PNG("striplog.png", "PNG strip log", "image/png", "grp_raster"),
+    JPG("striplog.jpg", "JPEG strip log", "image/jpeg", "grp_raster"),
+    ZIP("bundle.zip", "ZIP bundle (all formats + original photos)", "application/zip", "grp_archive")
 }
 
 class Exporter(private val ctx: Context, private val repo: SessionRepository) {
@@ -73,10 +73,9 @@ class Exporter(private val ctx: Context, private val repo: SessionRepository) {
             ExportFormat.LAS -> out.writeText(las(s, fit))
             ExportFormat.SVG -> out.writeText(plot.toSvg())
             ExportFormat.DXF -> out.writeText(plot.toDxf(s, fit))
-            ExportFormat.PDF -> pdf(out, s, fit, plot)
-            ExportFormat.PNG -> raster(out, plot, Bitmap.CompressFormat.PNG)
-            ExportFormat.JPG -> raster(out, plot, Bitmap.CompressFormat.JPEG)
-            ExportFormat.STRIP -> strip(out, s, fit)
+            ExportFormat.PDF -> pdf(out, s, fit)
+            ExportFormat.PNG -> raster(out, s, fit, Bitmap.CompressFormat.PNG)
+            ExportFormat.JPG -> raster(out, s, fit, Bitmap.CompressFormat.JPEG)
             ExportFormat.ZIP -> Unit
         }
     }
@@ -86,14 +85,14 @@ class Exporter(private val ctx: Context, private val repo: SessionRepository) {
     private val columns = listOf(
         "depth_m", "time_s", "pos_frames", "F_uT", "F_nT", "F_gauss", "X_north_uT", "Y_east_uT", "Z_down_uT",
         "H_uT", "incl_deg", "decl_deg", "Bx_device_uT", "By_device_uT", "Bz_device_uT",
-        "pitch_deg", "roll_deg", "tilt_deg", "azimuth_deg", "move_dir_screen_deg", "move_bearing_deg", "mag_accuracy"
+        "pitch_deg", "roll_deg", "tilt_deg", "azimuth_deg", "move_dir_screen_deg", "move_bearing_deg", "mag_accuracy", "FeO_wt_pct"
     )
 
-    private fun values(d: Double, x: Sample): List<String> = listOf(
+    private fun values(d: Double, x: Sample, cal: Calibration?): List<String> = listOf(
         n(d, 4), n(x.t, 3), n(x.pos, 4), n(x.f, 3), n(x.f * 1000.0, 1), n(x.f / 100.0, 6),
         n(x.x, 3), n(x.y, 3), n(x.z, 3), n(x.h, 3), n(x.inc, 2), n(x.dec, 2),
         n(x.mx, 3), n(x.my, 3), n(x.mz, 3), n(x.pitch, 2), n(x.roll, 2), n(x.tilt, 2), n(x.azimuth, 2),
-        n(x.moveDir, 1), n(x.moveBearing, 1), x.accuracy.toString()
+        n(x.moveDir, 1), n(x.moveBearing, 1), x.accuracy.toString(), n(cal?.feo(x.f) ?: Float.NaN, 3)
     )
 
     private fun sorted(s: Session, fit: DepthFit) = s.samples.map { fit.depth(it) to it }.sortedBy { it.first }
@@ -101,20 +100,21 @@ class Exporter(private val ctx: Context, private val repo: SessionRepository) {
     fun table(s: Session, fit: DepthFit, sep: String, header: Boolean): String = buildString {
         if (header) meta(s, fit).forEach { append("# ").append(it).append('\n') }
         append(columns.joinToString(sep)).append('\n')
-        sorted(s, fit).forEach { (d, x) -> append(values(d, x).joinToString(sep)).append('\n') }
+        sorted(s, fit).forEach { (d, x) -> append(values(d, x, s.calibration).joinToString(sep)).append('\n') }
     }
 
     private fun meta(s: Session, fit: DepthFit) = listOf(
-        "CoreMag Logger export", "hole=${s.holeId}", "box_run=${s.boxId}", "operator=${s.operator}",
+        "CoreMag Logger export", "project=${s.project}", "hole=${s.holeId}", "box_run=${s.boxId}", "operator=${s.operator}",
         "start_depth_m=${s.startDepth}", "end_depth_m=${s.endDepth}", "logged=${date(s.createdAt)}",
         "duration_s=${n(s.durationS, 1)}", "orientation_mode=${s.mode.name}", "declination_deg=${s.declination}",
         "depth_fit=${fit.method}", "frame=X north, Y east, Z down (level, north-up); F = total field",
-        "notes=${s.notes.replace('\n', ' ')}"
-    )
+        "notes=${s.notes.replace('\n', ' ')}",
+        "feo_calibration=" + (s.calibration?.let { it.equation + " R2=" + it.r2 + " n=" + it.standards.size } ?: "none")
+    ) + s.lithology.map { "lithology=" + String.format(Locale.US, "%.2f-%.2f m: ", it.from, it.to) + it.text.replace('\n', ' ') }
 
     private fun json(s: Session, fit: DepthFit): String {
         val o = org.json.JSONObject()
-        o.put("holeId", s.holeId); o.put("boxRun", s.boxId); o.put("operator", s.operator); o.put("notes", s.notes)
+        o.put("project", s.project); o.put("holeId", s.holeId); o.put("boxRun", s.boxId); o.put("operator", s.operator); o.put("notes", s.notes)
         o.put("startDepth_m", s.startDepth); o.put("endDepth_m", s.endDepth); o.put("logged", date(s.createdAt))
         o.put("orientationMode", s.mode.name); o.put("declination_deg", s.declination); o.put("depthFit", fit.method)
         o.put("units", "microtesla; angles in degrees")
@@ -124,10 +124,14 @@ class Exporter(private val ctx: Context, private val repo: SessionRepository) {
         val arr = org.json.JSONArray()
         sorted(s, fit).forEach { (d, x) ->
             val r = org.json.JSONObject()
-            columns.zip(values(d, x)).forEach { (k, v) -> r.put(k, v.toDoubleOrNull() ?: org.json.JSONObject.NULL) }
+            columns.zip(values(d, x, s.calibration)).forEach { (k, v) -> r.put(k, v.toDoubleOrNull() ?: org.json.JSONObject.NULL) }
             arr.put(r)
         }
         o.put("samples", arr)
+        o.put("lithology", org.json.JSONArray().apply {
+            s.lithology.forEach { put(org.json.JSONObject().put("from_m", it.from).put("to_m", it.to).put("text", it.text)) }
+        })
+        s.calibration?.let { o.put("feoCalibration", com.coremag.logger.data.SessionRepository.calToJson(it)) }
         o.put("photos", org.json.JSONArray().apply {
             s.snapshots.forEach { sn ->
                 put(org.json.JSONObject().put("file", photoName(s, fit, sn)).put("depth_m", fit.depth(sn)).put("F_uT", sn.f.toDouble()))
@@ -165,14 +169,19 @@ class Exporter(private val ctx: Context, private val repo: SessionRepository) {
         line("MAGH", "UT", "", "Horizontal intensity H")
         line("INCL", "DEG", "", "Field inclination")
         line("TILT", "DEG", "", "Phone tilt from level")
+        if (s.calibration != null) line("FEO", "PCT", "", "FeO wt% from user calibration")
         append("~PARAMETER INFORMATION\n")
         line("BOX", "", s.boxId.ifBlank { "-" }, "Core box / run")
         line("MODE", "", s.mode.name, "Orientation source")
         line("DECL", "DEG", s.declination.toString(), "Declination applied")
+        line("PROJ", "", s.project.ifBlank { "-" }, "Project")
         append("~OTHER\n Depth fit: ${fit.method}. ${s.notes.replace('\n', ' ')}\n")
-        append("~A  DEPT        MAGF        MAGX        MAGY        MAGZ        MAGH        INCL        TILT\n")
+        append("~A  DEPT        MAGF        MAGX        MAGY        MAGZ        MAGH        INCL        TILT" +
+            (if (s.calibration != null) "         FEO" else "") + "\n")
         rows.forEach { (d, x) ->
-            append(listOf<Number>(d, x.f, x.x, x.y, x.z, x.h, x.inc, x.tilt).joinToString("") {
+            val vals = listOf<Number>(d, x.f, x.x, x.y, x.z, x.h, x.inc, x.tilt) +
+                (s.calibration?.let { listOf<Number>(it.feo(x.f)) } ?: emptyList())
+            append(vals.joinToString("") {
                 val v = it.toDouble()
                 String.format(Locale.US, "%12.4f", if (v.isFinite()) v else -999.25)
             }).append('\n')
@@ -181,48 +190,52 @@ class Exporter(private val ctx: Context, private val repo: SessionRepository) {
 
     // ---------- graphics ----------
 
-    private fun raster(out: File, plot: Plot, fmt: Bitmap.CompressFormat) {
-        val sc = 2f
-        val bmp = Bitmap.createBitmap((plot.w * sc).toInt(), (plot.h * sc).toInt(), Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp); c.drawColor(Color.WHITE)
-        plot.draw(c, sc)
-        FileOutputStream(out).use { bmp.compress(fmt, 95, it) }
+    /** One tall strip-log image (log plot) of the whole run. */
+    private fun raster(out: File, s: Session, fit: DepthFit, fmt: Bitmap.CompressFormat) {
+        val log = StripLog(s, fit, { repo.image(s.id, it.file) }, StripLog.rasterScale(s, 6000f))
+        val sc = 1.5f
+        val bmp = Bitmap.createBitmap((log.width * sc).toInt(), ceil(log.totalHeight() * sc).toInt(), Bitmap.Config.RGB_565)
+        val c = Canvas(bmp)
+        c.scale(sc, sc)
+        log.render(c, log.topDepth, log.bottomDepth, withHeader = true)
+        FileOutputStream(out).use { bmp.compress(fmt, 92, it) }
         bmp.recycle()
     }
 
-    private fun pdf(out: File, s: Session, fit: DepthFit, plot: Plot) {
+    /** Strip log on A4 pages (header on page 1, column titles on every page), then the data table. */
+    private fun pdf(out: File, s: Session, fit: DepthFit) {
         val doc = PdfDocument()
         val pw = 595; val ph = 842
+        val log = StripLog(s, fit, { repo.image(s.id, it.file) }, 1000f)
+        val sc = pw / log.width
+        val pageUnits = ph / sc
+        // depth windows per page
+        val windows = ArrayList<Pair<Double, Double>>()
+        var d = log.topDepth
+        var first = true
+        while (d < log.bottomDepth - 1e-6 || windows.isEmpty()) {
+            val body = pageUnits - log.titleH - log.footerH - (if (first) log.headerH else 0f)
+            val e = min(log.bottomDepth, d + body / log.pxPerM)
+            windows += d to e
+            d = e; first = false
+            if (windows.size > 500) break
+        }
         var pageNo = 1
-        // page 1: log
-        doc.startPage(PdfDocument.PageInfo.Builder(pw, ph, pageNo++).create()).also { pg ->
-            val sc = min((pw - 30f) / plot.w, (ph - 30f) / plot.h)
-            plot.draw(pg.canvas, sc, (pw - plot.w * sc) / 2, (ph - plot.h * sc) / 2)
-            doc.finishPage(pg)
-        }
-        // photo pages: 2 x 3 grid with F curve overlaid
-        val snaps = s.snapshots.sortedBy { fit.depth(it) }
-        val (vMin, vMax) = range(s)
-        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f; typeface = Typeface.DEFAULT_BOLD; color = Plot.INK }
-        snaps.chunked(6).forEach { chunk ->
+        windows.forEachIndexed { i, (a, b) ->
             val pg = doc.startPage(PdfDocument.PageInfo.Builder(pw, ph, pageNo++).create())
-            pg.canvas.drawText("Core photos with total-field curve — hole ${s.holeId}", 30f, 34f, title)
-            chunk.forEachIndexed { i, sn ->
-                val col = i % 2; val row = i / 2
-                val cell = RectF(30f + col * 272f, 50f + row * 260f, 30f + col * 272f + 262f, 50f + row * 260f + 250f)
-                decode(repo.image(s.id, sn.file), 700)?.let { bmp ->
-                    drawSnapshot(pg.canvas, bmp, cell, s, fit, sn, vMin, vMax)
-                    bmp.recycle()
-                }
-            }
+            pg.canvas.scale(sc, sc)
+            log.render(pg.canvas, a, b, withHeader = i == 0, pageNo = i + 1, pages = windows.size)
             doc.finishPage(pg)
         }
+        val title = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 13f; typeface = Typeface.DEFAULT_BOLD; color = Plot.INK }
         // table pages (decimated to ≤ 300 rows; full data in CSV/TXT/LAS)
         val rows = sorted(s, fit)
         val every = max(1, (rows.size + 299) / 300)
         val dec = rows.filterIndexed { i, _ -> i % every == 0 }
         val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 8.5f; typeface = Typeface.MONOSPACE; color = Plot.INK }
-        val hdr = String.format(Locale.US, "%9s %9s %9s %9s %9s %8s %7s %7s", "Depth m", "F µT", "X µT", "Y µT", "Z µT", "Incl°", "Tilt°", "Az°")
+        val cal = s.calibration
+        val hdr = String.format(Locale.US, "%9s %9s %9s %9s %9s %8s %7s %7s", "Depth m", "F µT", "X µT", "Y µT", "Z µT", "Incl°", "Tilt°", "Az°") +
+            if (cal != null) String.format(Locale.US, " %8s", "FeO %") else ""
         val st = s.samples.map { it.f }.stats()
         dec.chunked(70).forEachIndexed { pi, chunk ->
             val pg = doc.startPage(PdfDocument.PageInfo.Builder(pw, ph, pageNo++).create())
@@ -237,7 +250,8 @@ class Exporter(private val ctx: Context, private val repo: SessionRepository) {
             chunk.forEach { (d, x) ->
                 y += 10.5f
                 pg.canvas.drawText(String.format(Locale.US, "%9.3f %9.3f %9.3f %9.3f %9.3f %8.2f %7.2f %7.1f",
-                    d, x.f, x.x, x.y, x.z, x.inc, x.tilt, x.azimuth), 30f, y, txt)
+                    d, x.f, x.x, x.y, x.z, x.inc, x.tilt, x.azimuth) +
+                    (cal?.let { String.format(Locale.US, " %8.2f", it.feo(x.f)) } ?: ""), 30f, y, txt)
             }
             doc.finishPage(pg)
         }

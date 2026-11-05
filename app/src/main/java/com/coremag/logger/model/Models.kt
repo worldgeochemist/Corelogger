@@ -76,6 +76,7 @@ data class Snapshot(
 data class Session(
     val id: String,
     val holeId: String,
+    val project: String = "",
     val boxId: String = "",
     val operator: String = "",
     val notes: String = "",
@@ -90,8 +91,38 @@ data class Session(
     val createdAt: Long = System.currentTimeMillis(),
     val durationS: Double = 0.0,
     val samples: List<Sample> = emptyList(),
-    val snapshots: List<Snapshot> = emptyList()
+    val snapshots: List<Snapshot> = emptyList(),
+    val lithology: List<LithInterval> = emptyList(),
+    val calibration: Calibration? = null
 )
+
+/** Rock description for one depth interval, printed in the strip log. */
+data class LithInterval(val from: Double, val to: Double, val text: String)
+
+/** One reference sample of known FeO content measured with the phone. */
+data class Standard(val name: String, val feo: Double, val f: Double)
+
+/** Linear calibration FeO (wt%) = a + b * F (µT), fitted by least squares to the standards. */
+data class Calibration(val standards: List<Standard>, val a: Double, val b: Double, val r2: Double) {
+    fun feo(f: Float): Float = if (f.isFinite()) (a + b * f).toFloat() else Float.NaN
+    val equation: String
+        get() = String.format(java.util.Locale.US, "FeO = %.4f %s %.5f × F", a, if (b < 0) "−" else "+", abs(b))
+
+    companion object {
+        fun fit(stds: List<Standard>): Calibration? {
+            val pts = stds.filter { it.f.isFinite() && it.feo.isFinite() }
+            if (pts.size < 2) return null
+            val n = pts.size.toDouble()
+            val mx = pts.sumOf { it.f } / n; val my = pts.sumOf { it.feo } / n
+            var sxx = 0.0; var sxy = 0.0; var syy = 0.0
+            for (p in pts) { sxx += (p.f - mx) * (p.f - mx); sxy += (p.f - mx) * (p.feo - my); syy += (p.feo - my) * (p.feo - my) }
+            if (sxx < 1e-9) return null
+            val b = sxy / sxx; val a = my - b * mx
+            val r2 = if (syy < 1e-12) 1.0 else (sxy * sxy) / (sxx * syy)
+            return Calibration(pts, a, b, r2)
+        }
+    }
+}
 
 /**
  * Fits the logged data onto the start and end meterage.
@@ -117,6 +148,14 @@ class DepthFit(private val s: Session) {
     fun depth(sample: Sample) = depth(sample.t, sample.pos)
     fun depth(snap: Snapshot) = depth(snap.t, snap.pos)
 
+    /** Key + argument for the translated UI text. */
+    val methodKey: Pair<String, String>
+        get() = when {
+            usesCamera -> "fit_camera" to "%.2f".format(java.util.Locale.US, abs(p1 - p0))
+            cameraFallback -> "fit_fallback" to ""
+            else -> "fit_time" to ""
+        }
+
     val method: String
         get() = when {
             usesCamera -> "camera motion (%.2f frame widths travelled)".format(java.util.Locale.US, abs(p1 - p0))
@@ -137,14 +176,24 @@ fun List<Float>.stats(): Stats {
     return Stats(size, mn, mx, mean.toFloat(), sqrt(ss / max(1, size - 1)).toFloat())
 }
 
-/** Selectable data channels for plots and overlays. */
-enum class Channel(val label: String, val unit: String, val color: Long, val get: (Sample) -> Float) {
-    F("Total F", "µT", 0xFFFF8F3D, { it.f }),
-    X("X north", "µT", 0xFF4F9DFF, { it.x }),
-    Y("Y east", "µT", 0xFF3CCB7F, { it.y }),
-    Z("Z down", "µT", 0xFFB57BFF, { it.z }),
-    H("Horizontal H", "µT", 0xFF4FD8C4, { it.h }),
-    INC("Inclination", "°", 0xFFFFD54F, { it.inc })
+/** Selectable data channels for plots and overlays. Label is a translation key: "ch_" + name. */
+enum class Channel(val label: String, val unit: String, val color: Long) {
+    F("Total F", "µT", 0xFFFF8F3D),
+    X("X north", "µT", 0xFF4F9DFF),
+    Y("Y east", "µT", 0xFF3CCB7F),
+    Z("Z down", "µT", 0xFFB57BFF),
+    H("Horizontal H", "µT", 0xFF4FD8C4),
+    INC("Inclination", "°", 0xFFFFD54F),
+    FEO("FeO", "wt%", 0xFFE5534B);
+
+    fun value(x: Sample, cal: Calibration?): Float = when (this) {
+        F -> x.f; X -> x.x; Y -> x.y; Z -> x.z; H -> x.h; INC -> x.inc
+        FEO -> cal?.feo(x.f) ?: Float.NaN
+    }
+
+    companion object {
+        fun available(cal: Calibration?) = entries.filter { it != FEO || cal != null }
+    }
 }
 
 /** Curve of a channel drawn over a core photo, in normalized image coordinates (0..1). */
@@ -169,7 +218,7 @@ object Overlay {
             val ext = if (s.axis.vertical) aspect else 1.0
             val lo = snap.pos - ext / 2
             uv = s.samples.filter { it.pos >= lo && it.pos <= lo + ext }
-                .map { ((it.pos - lo) / ext).toFloat() to (channel.get(it) - vMin) / span }
+                .map { ((it.pos - lo) / ext).toFloat() to (channel.value(it, s.calibration) - vMin) / span }
             dA = fit.depth(snap.t, lo); dB = fit.depth(snap.t, lo + ext)
         } else {
             val sorted = s.snapshots.sortedBy { it.t }
@@ -180,7 +229,7 @@ object Overlay {
             val hi = if (i in 0 until sorted.size - 1) (snap.t + sorted[i + 1].t) / 2 else tLast
             val w = (hi - lo).takeIf { it > 1e-6 } ?: 1.0
             uv = s.samples.filter { it.t in lo..hi }
-                .map { ((it.t - lo) / w).toFloat() to (channel.get(it) - vMin) / span }
+                .map { ((it.t - lo) / w).toFloat() to (channel.value(it, s.calibration) - vMin) / span }
             dA = fit.depth(lo, 0.0); dB = fit.depth(hi, 0.0)
         }
         val pts = uv.sortedBy { it.first }.map { (u, v0) ->

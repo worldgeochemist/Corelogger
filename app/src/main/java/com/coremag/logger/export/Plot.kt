@@ -94,7 +94,7 @@ fun buildLogPlot(s: Session, fit: DepthFit): Plot {
     p.text("AXIS", t1x - 8f, top - 12f, "Depth (m)", 11f, anchor = 2, bold = true)
 
     fun track(x0: Float, w: Float, title: String, chans: List<Channel>) {
-        val vals = rows.flatMap { r -> chans.map { it.get(r.second) } }.filter { it.isFinite() }
+        val vals = rows.flatMap { r -> chans.map { it.value(r.second, s.calibration) } }.filter { it.isFinite() }
         var lo = vals.minOrNull()?.toDouble() ?: 0.0
         var hi = vals.maxOrNull()?.toDouble() ?: 1.0
         if (hi - lo < 0.5) { val c = (hi + lo) / 2; lo = c - 0.25; hi = c + 0.25 }
@@ -111,7 +111,7 @@ fun buildLogPlot(s: Session, fit: DepthFit): Plot {
         p.text("AXIS", x0 + w / 2, top - 26f, title, 12f, anchor = 1, bold = true)
         chans.forEachIndexed { i, c ->
             val pts = FloatArray(rows.size * 2)
-            rows.forEachIndexed { k, r -> pts[2 * k] = xOf(c.get(r.second)); pts[2 * k + 1] = yOf(r.first) }
+            rows.forEachIndexed { k, r -> pts[2 * k] = xOf(c.value(r.second, s.calibration)); pts[2 * k + 1] = yOf(r.first) }
             p.poly("CURVE_${c.name}", pts, c.color.toInt(), if (chans.size == 1) 1.8f else 1.3f)
             if (chans.size > 1) {
                 val lx = x0 + i * (w / chans.size)
@@ -214,7 +214,7 @@ fun Plot.toDxf(s: Session, fit: DepthFit): String = buildString {
         g(0, "POLYLINE"); g(8, "DATA_${c.name}_uT_vs_minus_depth_m"); g(62, aci(c.color.toInt())); g(66, 1); g(70, 0)
         rows.forEach { (d, sm) ->
             g(0, "VERTEX"); g(8, "DATA_${c.name}_uT_vs_minus_depth_m")
-            g(10, String.format(Locale.US, "%.4f", c.get(sm))); g(20, String.format(Locale.US, "%.4f", -d)); g(30, 0)
+            g(10, String.format(Locale.US, "%.4f", c.value(sm, s.calibration))); g(20, String.format(Locale.US, "%.4f", -d)); g(30, 0)
         }
         g(0, "SEQEND")
     }

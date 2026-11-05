@@ -12,8 +12,8 @@ android {
         applicationId = "com.coremag.logger"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
     // Own release key, supplied by the CI workflow (or your shell) through environment variables.
     val ksPath = System.getenv("CM_KEYSTORE")

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.coremag.logger.LoggerViewModel
 import com.coremag.logger.model.DepthFit
@@ -25,18 +26,27 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(vm: LoggerViewModel, onNew: () -> Unit, onOpen: (String) -> Unit) {
+fun HomeScreen(
+    vm: LoggerViewModel, onNew: () -> Unit, onOpen: (String) -> Unit,
+    onAbout: () -> Unit, onCalibration: () -> Unit
+) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    var showLang by remember { mutableStateOf(false) }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
                 title = {
                     Column {
-                        Text("CoreMag Logger")
-                        Text("Magnetic core logging", style = MaterialTheme.typography.bodyMedium,
+                        Text(tr("app_name"))
+                        Text(tr("home_sub"), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                },
+                actions = {
+                    IconButton(onClick = onCalibration) { Icon(Icons.Filled.Science, tr("calibration")) }
+                    IconButton(onClick = { showLang = true }) { Icon(Icons.Filled.Language, tr("language")) }
+                    IconButton(onClick = onAbout) { Icon(Icons.Filled.Info, tr("about")) }
                 },
                 scrollBehavior = scroll
             )
@@ -45,7 +55,7 @@ fun HomeScreen(vm: LoggerViewModel, onNew: () -> Unit, onOpen: (String) -> Unit)
             ExtendedFloatingActionButton(
                 onClick = onNew,
                 icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text("New core log") },
+                text = { Text(tr("new_log")) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary
             )
@@ -58,11 +68,12 @@ fun HomeScreen(vm: LoggerViewModel, onNew: () -> Unit, onOpen: (String) -> Unit)
             item { SensorStatusCard(vm) }
             if (vm.loaded && vm.sessions.isEmpty()) item { EmptyState() }
             if (vm.sessions.isNotEmpty()) item {
-                Text("Logs", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("logs"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
             }
             items(vm.sessions, key = { it.id }) { s -> SessionCard(s) { onOpen(s.id) } }
         }
     }
+    if (showLang) LanguageDialog(vm) { showLang = false }
 }
 
 @Composable
@@ -73,14 +84,18 @@ private fun SensorStatusCard(vm: LoggerViewModel) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Sensors, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
-                Text("Phone sensors", style = MaterialTheme.typography.titleSmall)
+                Text(tr("sensors"), style = MaterialTheme.typography.titleSmall)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                StatusPill("Magnetometer", e.hasMagnetometer)
-                StatusPill("Gyro north", e.hasGyroOrientation)
-                StatusPill("Fusion", e.hasFused)
+                StatusPill(tr("pill_mag"), e.hasMagnetometer)
+                StatusPill(tr("pill_gyro"), e.hasGyroOrientation)
+                StatusPill(tr("pill_fusion"), e.hasFused)
             }
-            Text(e.magnetometerInfo, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(if (e.hasMagnetometer) e.magnetometerInfo else tr("no_mag"),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            vm.calibration?.let {
+                Text(it.equation, style = MaterialTheme.typography.bodySmall, fontFamily = Mono, color = Amber)
+            }
         }
     }
 }
@@ -91,7 +106,7 @@ fun StatusPill(label: String, ok: Boolean) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Cancel, null, Modifier.size(14.dp), tint = if (ok) Ok else Danger)
             Spacer(Modifier.width(4.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium)
+            Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
         }
     }
 }
@@ -101,10 +116,9 @@ private fun EmptyState() {
     Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Filled.Straighten, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
         Spacer(Modifier.height(12.dp))
-        Text("No core logs yet", style = MaterialTheme.typography.titleMedium)
-        Text("Tap New core log, enter the run's start and end meterage,\nthen slide the phone along the core.",
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(tr("empty_title"), style = MaterialTheme.typography.titleMedium)
+        Text(tr("empty_body"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center)
     }
 }
 
@@ -112,7 +126,10 @@ private fun EmptyState() {
 private fun SessionCard(s: Session, onClick: () -> Unit) {
     val st = remember(s) { s.samples.map { it.f }.stats() }
     val fit = remember(s) { DepthFit(s) }
-    val ordered = remember(s) { s.samples.sortedBy { fit.depth(it) }.map { it.f }.let { l -> if (l.size > 200) l.filterIndexed { i, _ -> i % (l.size / 200 + 1) == 0 } else l } }
+    val ordered = remember(s) {
+        s.samples.sortedBy { fit.depth(it) }.map { it.f }
+            .let { l -> if (l.size > 200) l.filterIndexed { i, _ -> i % (l.size / 200 + 1) == 0 } else l }
+    }
     ElevatedCard(onClick = onClick, shape = RoundedCornerShape(20.dp)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(
@@ -127,10 +144,11 @@ private fun SessionCard(s: Session, onClick: () -> Unit) {
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(s.holeId + if (s.boxId.isNotBlank()) " · ${s.boxId}" else "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (s.project.isNotBlank()) Text(s.project, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 Text(SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()).format(Date(s.createdAt)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(4.dp))
-                Text(String.format(Locale.US, "F %.1f – %.1f µT · %d pts · %d photos", st.min, st.max, st.n, s.snapshots.size),
+                Text(tr("card_stats", String.format(Locale.US, "%.1f", st.min), String.format(Locale.US, "%.1f", st.max), st.n, s.snapshots.size),
                     style = MaterialTheme.typography.bodySmall)
             }
             Sparkline(ordered, Amber, Modifier.width(72.dp).height(44.dp))
@@ -139,4 +157,3 @@ private fun SessionCard(s: Session, onClick: () -> Unit) {
 }
 
 private fun m(v: Double) = String.format(Locale.US, "%.2f", v)
-
