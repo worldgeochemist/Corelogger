@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.coremag.logger.ui.*
 
@@ -21,6 +22,7 @@ sealed interface Screen {
     data object Live : Screen
     data object About : Screen
     data object Calibration : Screen
+    data object Paywall : Screen
     data class Detail(val id: String) : Screen
 }
 
@@ -36,6 +38,8 @@ class MainActivity : ComponentActivity() {
 fun AppRoot(vm: LoggerViewModel = viewModel()) {
     var screen by remember { mutableStateOf<Screen>(Screen.Home) }
     val lang = vm.lang
+    val access by vm.billing.access.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.billing.connect() }
     CompositionLocalProvider(
         LocalLang provides lang,
         LocalLayoutDirection provides if (lang.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -48,7 +52,8 @@ fun AppRoot(vm: LoggerViewModel = viewModel()) {
             when (s) {
                 Screen.Home -> HomeScreen(
                     vm,
-                    onNew = { vm.clearDraft(); screen = Screen.Setup },
+                    onNew = { if (access.allowed) { vm.clearDraft(); screen = Screen.Setup } else screen = Screen.Paywall },
+                    onPaywall = { screen = Screen.Paywall },
                     onOpen = { screen = Screen.Detail(it) },
                     onAbout = { screen = Screen.About },
                     onCalibration = { screen = Screen.Calibration }
@@ -60,8 +65,9 @@ fun AppRoot(vm: LoggerViewModel = viewModel()) {
                     onFinished = { id -> screen = if (id != null) Screen.Detail(id) else Screen.Home }
                 )
                 Screen.About -> AboutScreen(vm, onBack = { screen = Screen.Home })
+                Screen.Paywall -> PaywallScreen(vm, onBack = { screen = Screen.Home })
                 Screen.Calibration -> CalibrationScreen(vm, onBack = { screen = Screen.Home })
-                is Screen.Detail -> DetailScreen(vm, s.id, onBack = { screen = Screen.Home })
+                is Screen.Detail -> DetailScreen(vm, s.id, onBack = { screen = Screen.Home }, onPaywall = { screen = Screen.Paywall })
             }
         }
     }

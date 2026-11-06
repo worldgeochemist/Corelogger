@@ -26,6 +26,7 @@ import java.util.UUID
 class LoggerViewModel(app: Application) : AndroidViewModel(app) {
     val repo = SessionRepository(app)
     val settings = Settings(app)
+    val billing = com.coremag.logger.billing.Billing(app)
     val engine = MagSensorEngine(app)
     val analyzer = MotionAnalyzer({ draft?.axis ?: CoreAxis.UP }, ::onSnapshot)
 
@@ -191,6 +192,7 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        billing.disconnect()
         engine.stop()
         job?.cancel()
     }
