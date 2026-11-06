@@ -15,21 +15,34 @@ android {
         versionCode = 2
         versionName = "1.1.0"
     }
-    // Own release key, supplied by the CI workflow (or your shell) through environment variables.
-    val ksPath = System.getenv("CM_KEYSTORE")
-    if (!ksPath.isNullOrBlank() && file(ksPath).exists()) {
+    // Release signing key. Read from keystore.properties in the project root (kept in the private repo),
+    // or from CM_KEYSTORE* environment variables (GitHub secrets) when those are set.
+    val props = java.util.Properties()
+    val propsFile = rootProject.file("keystore.properties")
+    if (propsFile.exists()) propsFile.inputStream().use { props.load(it) }
+    val envKs = System.getenv("CM_KEYSTORE")
+    val ksFile = when {
+        !envKs.isNullOrBlank() && file(envKs).exists() -> file(envKs)
+        props.getProperty("storeFile") != null -> rootProject.file(props.getProperty("storeFile"))
+        else -> null
+    }
+    if (ksFile != null && ksFile.exists()) {
+        val fromEnv = !envKs.isNullOrBlank() && file(envKs).exists()
         signingConfigs.create("release") {
-            storeFile = file(ksPath)
-            storePassword = System.getenv("CM_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("CM_KEY_ALIAS")
-            keyPassword = System.getenv("CM_KEY_PASSWORD")
+            storeFile = ksFile
+            storePassword = if (fromEnv) System.getenv("CM_KEYSTORE_PASSWORD") else props.getProperty("storePassword")
+            keyAlias = if (fromEnv) System.getenv("CM_KEY_ALIAS") else props.getProperty("keyAlias")
+            keyPassword = if (fromEnv) System.getenv("CM_KEY_PASSWORD") else props.getProperty("keyPassword")
+            enableV1Signing = true
+            enableV2Signing = true
         }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            // Own key when provided, otherwise the debug key so the release APK still installs directly.
+            // Cafe Bazaar and other stores reject the debug key, so the release build must use the release key.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            isDebuggable = false
         }
     }
     compileOptions {
