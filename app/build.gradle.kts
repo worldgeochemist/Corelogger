@@ -14,8 +14,10 @@ android {
         applicationId = "com.coremag.logger"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        // Every GitHub build gets a new, higher version so each release APK can be uploaded to Bazaar.
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = if (run != null) 100 + run else 3
+        versionName = if (run != null) "1.2.$run" else "1.2.0"
     }
     // Release signing key. Read from keystore.properties in the project root (kept in the private repo),
     // or from CM_KEYSTORE* environment variables (GitHub secrets) when those are set.
@@ -72,4 +74,7 @@ dependencies {
     implementation("androidx.camera:camera-camera2:$camerax")
     implementation("androidx.camera:camera-lifecycle:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
+
+    // Cafe Bazaar in-app billing / subscriptions
+    implementation("com.github.cafebazaar.Poolakey:poolakey:2.2.0")
 }
