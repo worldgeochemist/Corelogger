@@ -54,7 +54,7 @@ enum class OverlayStyle { GRAPH, DIGITS, BOTH }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DetailScreen(vm: LoggerViewModel, id: String, onBack: () -> Unit) {
+fun DetailScreen(vm: LoggerViewModel, id: String, onBack: () -> Unit, onPaywall: () -> Unit) {
     val s = vm.session(id) ?: run { LaunchedEffect(Unit) { onBack() }; return }
     val fit = remember(s) { DepthFit(s) }
     var tab by remember { mutableIntStateOf(0) }
@@ -89,7 +89,7 @@ fun DetailScreen(vm: LoggerViewModel, id: String, onBack: () -> Unit) {
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { showExport = true },
+                onClick = { if (vm.billing.access.value.allowed) showExport = true else onPaywall() },
                 icon = { Icon(Icons.Filled.IosShare, null) }, text = { Text(tr("export")) }
             )
         }

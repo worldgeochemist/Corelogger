@@ -28,7 +28,7 @@ import java.util.Locale
 @Composable
 fun HomeScreen(
     vm: LoggerViewModel, onNew: () -> Unit, onOpen: (String) -> Unit,
-    onAbout: () -> Unit, onCalibration: () -> Unit
+    onAbout: () -> Unit, onCalibration: () -> Unit, onPaywall: () -> Unit
 ) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showLang by remember { mutableStateOf(false) }
@@ -65,6 +65,7 @@ fun HomeScreen(
             contentPadding = PaddingValues(16.dp, pad.calculateTopPadding() + 4.dp, 16.dp, pad.calculateBottomPadding() + 100.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item { AccessCard(vm, onPaywall) }
             item { SensorStatusCard(vm) }
             if (vm.loaded && vm.sessions.isEmpty()) item { EmptyState() }
             if (vm.sessions.isNotEmpty()) item {
