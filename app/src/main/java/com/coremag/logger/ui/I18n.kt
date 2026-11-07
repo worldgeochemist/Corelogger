@@ -124,7 +124,7 @@ object I18n {
         // subscription
         "acc_trial" to "Free trial · %d days left", "acc_sub" to "Subscription active · %d days left",
         "acc_expired" to "Free trial ended · subscribe for exports and FeO", "subscribe_short" to "Subscribe",
-        "pw_title" to "CoreMag Logger Pro", "pw_plan" to "2-month subscription", "pw_price" to "500,000 Toman / 60 days",
+        "pw_title" to "CoreMag Logger Pro", "pw_plan" to "2-month subscription", "pw_price" to "300,000 Toman / 60 days",
         "pw_trial_note" to "Every new user gets a %d-day free trial. Payment is made securely through Cafe Bazaar.",
         "pw_f1" to "Strip-log export: PDF, PNG and JPEG", "pw_f2" to "Data export: CSV, TXT, JSON, LAS, SVG, DXF and ZIP",
         "pw_f3" to "FeO calibration from your own standards (paid subscribers only, not in the trial)", "pw_f4" to "Recording and viewing logs always stay free",
@@ -219,7 +219,7 @@ object I18n {
         "add_std" to "افزودن استاندارد", "live_f" to "F لحظه‌ای: %s µT",
         "acc_trial" to "دوره آزمایشی رایگان · %d روز باقی مانده", "acc_sub" to "اشتراک فعال · %d روز باقی مانده",
         "acc_expired" to "دوره آزمایشی تمام شد · برای خروجی و FeO اشتراک بخرید", "subscribe_short" to "خرید اشتراک",
-        "pw_title" to "کُرمگ لاگر حرفه‌ای", "pw_plan" to "اشتراک دو ماهه", "pw_price" to "۵۰۰٬۰۰۰ تومان / ۶۰ روز",
+        "pw_title" to "کُرمگ لاگر حرفه‌ای", "pw_plan" to "اشتراک دو ماهه", "pw_price" to "۳۰۰٬۰۰۰ تومان / ۶۰ روز",
         "pw_trial_note" to "هر کاربر جدید %d روز استفاده رایگان دارد. پرداخت به‌صورت امن از طریق کافه بازار انجام می‌شود.",
         "pw_f1" to "خروجی لاگ نواری PDF، PNG و JPEG", "pw_f2" to "خروجی داده CSV، TXT، JSON، LAS، SVG، DXF و ZIP",
         "pw_f3" to "کالیبراسیون FeO با استانداردهای خودتان، فقط برای مشترکین و نه در دوره آزمایشی", "pw_f4" to "ثبت و مشاهده لاگ‌ها همیشه رایگان است",
