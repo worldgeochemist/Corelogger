@@ -30,6 +30,8 @@ enum class AccessState { TRIAL, SUBSCRIBED, EXPIRED }
 
 data class Access(val state: AccessState, val daysLeft: Int) {
     val allowed get() = state != AccessState.EXPIRED
+    /** FeO calibration is a paid feature only: the free trial does not unlock it. */
+    val feo get() = state == AccessState.SUBSCRIBED
 }
 
 /** Messages shown to the user; the UI translates them by key. */
