@@ -50,7 +50,9 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
     var standards by mutableStateOf(settings.standards); private set
     val calibration: Calibration? get() = Calibration.fit(standards)
     /** FeO calibration is a paid feature: null when the trial has ended and there is no subscription. */
-    val activeCalibration: Calibration? get() = if (billing.access.value.allowed) calibration else null
+    val activeCalibration: Calibration? get() = if (billing.access.value.feo) calibration else null
+    /** Session as the user may see/export it: FeO is hidden unless subscribed. */
+    fun visible(s: com.coremag.logger.model.Session) = if (billing.access.value.feo) s else s.copy(calibration = null)
 
     fun updateStandards(list: List<Standard>) { standards = list; settings.standards = list }
 

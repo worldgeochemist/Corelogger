@@ -56,7 +56,7 @@ fun AppRoot(vm: LoggerViewModel = viewModel()) {
                     onPaywall = { screen = Screen.Paywall },
                     onOpen = { screen = Screen.Detail(it) },
                     onAbout = { screen = Screen.About },
-                    onCalibration = { screen = if (access.allowed) Screen.Calibration else Screen.Paywall }
+                    onCalibration = { screen = if (access.feo) Screen.Calibration else Screen.Paywall }
                 )
                 Screen.Setup -> SetupScreen(vm, onBack = { screen = Screen.Home }, onStart = { vm.prepare(it); screen = Screen.Live })
                 Screen.Live -> LiveScreen(
