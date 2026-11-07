@@ -43,6 +43,7 @@ import com.coremag.logger.LoggerViewModel
 import com.coremag.logger.export.ExportFormat
 import com.coremag.logger.export.Exporter
 import com.coremag.logger.model.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,7 +56,9 @@ enum class OverlayStyle { GRAPH, DIGITS, BOTH }
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(vm: LoggerViewModel, id: String, onBack: () -> Unit, onPaywall: () -> Unit) {
-    val s = vm.session(id) ?: run { LaunchedEffect(Unit) { onBack() }; return }
+    val raw = vm.session(id) ?: run { LaunchedEffect(Unit) { onBack() }; return }
+    val access by vm.billing.access.collectAsStateWithLifecycle()
+    val s = remember(raw, access) { vm.visible(raw) }
     val fit = remember(s) { DepthFit(s) }
     var tab by remember { mutableIntStateOf(0) }
     var showExport by remember { mutableStateOf(false) }
@@ -78,9 +81,9 @@ fun DetailScreen(vm: LoggerViewModel, id: String, onBack: () -> Unit, onPaywall:
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) } },
                 actions = {
                     IconButton(onClick = {
-                        if (!vm.billing.access.value.allowed) onPaywall() else {
+                        if (!access.feo) onPaywall() else {
                             val c = vm.activeCalibration
-                            if (c != null) vm.update(s.copy(calibration = c))
+                            if (c != null) vm.update(raw.copy(calibration = c))
                             Toast.makeText(ctx, if (c != null) calApplied else calNone, Toast.LENGTH_SHORT).show()
                         }
                     }) { Icon(Icons.Filled.Science, tr("apply_cal")) }
@@ -91,7 +94,7 @@ fun DetailScreen(vm: LoggerViewModel, id: String, onBack: () -> Unit, onPaywall:
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { if (vm.billing.access.value.allowed) showExport = true else onPaywall() },
+                onClick = { if (access.allowed) showExport = true else onPaywall() },
                 icon = { Icon(Icons.Filled.IosShare, null) }, text = { Text(tr("export")) }
             )
         }
@@ -108,14 +111,14 @@ fun DetailScreen(vm: LoggerViewModel, id: String, onBack: () -> Unit, onPaywall:
             when (tab) {
                 0 -> LogTab(s, fit)
                 1 -> ImagesTab(vm, s, fit)
-                2 -> LithologyTab(vm, s)
+                2 -> LithologyTab(vm, raw)
                 else -> DataTab(s, fit)
             }
         }
     }
 
     if (showExport) ExportSheet(vm, s) { showExport = false }
-    if (showEdit) EditMeterageDialog(s, onDismiss = { showEdit = false }) { a, b -> vm.update(s.copy(startDepth = a, endDepth = b)); showEdit = false }
+    if (showEdit) EditMeterageDialog(s, onDismiss = { showEdit = false }) { a, b -> vm.update(raw.copy(startDepth = a, endDepth = b)); showEdit = false }
     if (showDelete) AlertDialog(
         onDismissRequest = { showDelete = false },
         title = { Text(tr("delete_q")) },
