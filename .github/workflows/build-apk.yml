@@ -72,7 +72,17 @@ jobs:
           CM_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           CM_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           CM_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleDebug assembleRelease 2>&1 | tee build.log
+
+      - name: Show compile errors
+        if: failure()
+        run: |
+          ERRS=$(grep -E "^e: " build.log | sed -E 's#file:///home/runner/work/[^/]+/[^/]+/##' | head -80 || true)
+          if [ -z "$ERRS" ]; then ERRS=$(grep -A12 "What went wrong" build.log | head -60 || true); fi
+          { echo "## Build errors"; echo '```'; echo "$ERRS"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "$ERRS"
 
       - name: Rename APKs
         run: |
@@ -95,6 +105,7 @@ jobs:
         with:
           name: build-reports
           path: |
+            build.log
             app/build/reports/
             app/build/outputs/logs/
           if-no-files-found: ignore
@@ -104,4 +115,17 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/*.apk
+          generate_release_notes: true
+
+      # Every successful build of main becomes the "Latest" GitHub Release (v1.2.<run>),
+      # so the APK on Cafe Bazaar can always be matched to a release here.
+      - name: Publish GitHub Release (main)
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.2.${{ github.run_number }}
+          name: CoreMag Logger 1.2.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          files: dist/*.apk
+          make_latest: true
           generate_release_notes: true
