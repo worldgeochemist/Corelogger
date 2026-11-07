@@ -52,11 +52,11 @@ fun AppRoot(vm: LoggerViewModel = viewModel()) {
             when (s) {
                 Screen.Home -> HomeScreen(
                     vm,
-                    onNew = { if (access.allowed) { vm.clearDraft(); screen = Screen.Setup } else screen = Screen.Paywall },
+                    onNew = { vm.clearDraft(); screen = Screen.Setup },
                     onPaywall = { screen = Screen.Paywall },
                     onOpen = { screen = Screen.Detail(it) },
                     onAbout = { screen = Screen.About },
-                    onCalibration = { screen = Screen.Calibration }
+                    onCalibration = { screen = if (access.allowed) Screen.Calibration else Screen.Paywall }
                 )
                 Screen.Setup -> SetupScreen(vm, onBack = { screen = Screen.Home }, onStart = { vm.prepare(it); screen = Screen.Live })
                 Screen.Live -> LiveScreen(

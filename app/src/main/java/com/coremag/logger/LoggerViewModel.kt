@@ -49,6 +49,8 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
 
     var standards by mutableStateOf(settings.standards); private set
     val calibration: Calibration? get() = Calibration.fit(standards)
+    /** FeO calibration is a paid feature: null when the trial has ended and there is no subscription. */
+    val activeCalibration: Calibration? get() = if (billing.access.value.allowed) calibration else null
 
     fun updateStandards(list: List<Standard>) { standards = list; settings.standards = list }
 
@@ -130,7 +132,7 @@ class LoggerViewModel(app: Application) : AndroidViewModel(app) {
             snapshots = synchronized(snaps) { ArrayList(snaps) },
             durationS = now(),
             createdAt = System.currentTimeMillis(),
-            calibration = calibration
+            calibration = activeCalibration
         )
         sessions = listOf(s) + sessions.filter { it.id != s.id }
         draft = null
