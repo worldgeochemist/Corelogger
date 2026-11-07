@@ -180,7 +180,7 @@ fun LiveScreen(vm: LoggerViewModel, onBack: () -> Unit, onFinished: (String?) ->
                         Text(tr("total_f"), color = Color.White.copy(alpha = 0.7f), style = MaterialTheme.typography.labelSmall)
                         Text(String.format(Locale.US, unit.fmt, r.f * unit.k) + " " + unit.label,
                             color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold, fontFamily = Mono)
-                        vm.calibration?.let {
+                        vm.activeCalibration?.let {
                             Text(String.format(Locale.US, "FeO %.2f wt%%", it.feo(r.f)), color = Amber, fontFamily = Mono,
                                 style = MaterialTheme.typography.labelLarge)
                         }

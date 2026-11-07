@@ -94,7 +94,7 @@ private fun SensorStatusCard(vm: LoggerViewModel) {
             }
             Text(if (e.hasMagnetometer) e.magnetometerInfo else tr("no_mag"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            vm.calibration?.let {
+            vm.activeCalibration?.let {
                 Text(it.equation, style = MaterialTheme.typography.bodySmall, fontFamily = Mono, color = Amber)
             }
         }

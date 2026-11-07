@@ -78,9 +78,11 @@ fun DetailScreen(vm: LoggerViewModel, id: String, onBack: () -> Unit, onPaywall:
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("back")) } },
                 actions = {
                     IconButton(onClick = {
-                        val c = vm.calibration
-                        if (c != null) vm.update(s.copy(calibration = c))
-                        Toast.makeText(ctx, if (c != null) calApplied else calNone, Toast.LENGTH_SHORT).show()
+                        if (!vm.billing.access.value.allowed) onPaywall() else {
+                            val c = vm.activeCalibration
+                            if (c != null) vm.update(s.copy(calibration = c))
+                            Toast.makeText(ctx, if (c != null) calApplied else calNone, Toast.LENGTH_SHORT).show()
+                        }
                     }) { Icon(Icons.Filled.Science, tr("apply_cal")) }
                     IconButton(onClick = { showEdit = true }) { Icon(Icons.Filled.Straighten, tr("edit_meterage")) }
                     IconButton(onClick = { showDelete = true }) { Icon(Icons.Filled.DeleteOutline, tr("delete")) }
